@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rivian Community Issues Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --surface2: #181c22;
+    --surface3: #1e242c;
+    --border: #252c36;
+    --rivian-green: #00c853;
+    --rivian-green-dim: #00c85330;
+    --rivian-amber: #ffab00;
+    --rivian-amber-dim: #ffab0020;
+    --rivian-red: #ff3d3d;
+    --rivian-red-dim: #ff3d3d20;
+    --rivian-blue: #0ea5e9;
+    --rivian-blue-dim: #0ea5e920;
+    --text: #e8edf2;
+    --text-muted: #6b7a8d;
+    --text-dim: #3d4f63;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,200,83,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,83,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0;
+    position: sticky;
+    top: 0;
+    background: rgba(10,12,15,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .logo-area {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--rivian-green);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .logo-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .logo-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--rivian-green);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 2px;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+  }
+  .status-dot.live { background: var(--rivian-green); animation: pulse 2s infinite; }
+  .status-dot.error { background: var(--rivian-red); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .scan-btn {
+    background: transparent;
+    border: 1px solid var(--rivian-green);
+    color: var(--rivian-green);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scan-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--rivian-green);
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+    z-index: -1;
+  }
+
+  .scan-btn:hover::before { transform: translateX(0); }
+  .scan-btn:hover { color: var(--bg); }
+  .scan-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .scan-btn:disabled::before { display: none; }
+  .scan-btn:disabled:hover { color: var(--rivian-green); }
+
+  /* MAIN */
+  main { padding: 32px 0 64px; }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.green::after { background: var(--rivian-green); }
+  .stat-card.amber::after { background: var(--rivian-amber); }
+  .stat-card.red::after { background: var(--rivian-red); }
+  .stat-card.blue::after { background: var(--rivian-blue); }
+
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-card.green .stat-value { color: var(--rivian-green); }
+  .stat-card.amber .stat-value { color: var(--rivian-amber); }
+  .stat-card.red .stat-value { color: var(--rivian-red); }
+  .stat-card.blue .stat-value { color: var(--rivian-blue); }
+
+  .stat-desc {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* GRID LAYOUT */
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* ISSUES PANEL */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .panel-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 2px;
+  }
+
+  /* ISSUE CARDS */
+  .issue-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+
+  .issue-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .issue-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .issue-card.critical::before { background: var(--rivian-red); }
+  .issue-card.high::before { background: var(--rivian-amber); }
+  .issue-card.medium::before { background: var(--rivian-blue); }
+  .issue-card.low::before { background: var(--rivian-green); }
+
+  .issue-card:hover {
+    background: var(--surface3);
+    border-color: #2d3744;
+    transform: translateX(2px);
+  }
+
+  .issue-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .issue-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.2;
+    flex: 1;
+  }
+
+  .severity-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .critical .severity-badge { background: var(--rivian-red-dim); color: var(--rivian-red); border: 1px solid var(--rivian-red); }
+  .high .severity-badge { background: var(--rivian-amber-dim); color: var(--rivian-amber); border: 1px solid var(--rivian-amber); }
+  .medium .severity-badge { background: var(--rivian-blue-dim); color: var(--rivian-blue); border: 1px solid var(--rivian-blue); }
+  .low .severity-badge { background: var(--rivian-green-dim); color: var(--rivian-green); border: 1px solid var(--rivian-green); }
+
+  .issue-summary {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-bottom: 10px;
+  }
+
+  .issue-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .issue-meta span { display: flex; align-items: center; gap: 4px; }
+
+  /* EXAMPLE POSTS EXPANDABLE */
+  .issue-posts {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .issue-card.expanded .issue-posts { display: block; }
+
+  .post-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+
+  .post-title-text {
+    color: var(--text);
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .post-meta {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+  }
+
+  /* SIDEBAR */
+  .sidebar { display: flex; flex-direction: column; gap: 16px; }
+
+  /* CATEGORY BREAKDOWN */
+  .category-item {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .category-item:last-child { border-bottom: none; }
+
+  .cat-bar-wrap { flex: 1; }
+
+  .cat-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .cat-bar {
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .cat-bar-fill {
+    height: 100%;
+    background: var(--rivian-green);
+    border-radius: 2px;
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .cat-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: var(--text-muted);
+    min-width: 30px;
+    text-align: right;
+  }
+
+  /* SENTIMENT METER */
+  .sentiment-wrap { padding: 20px; }
+
+  .sentiment-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .sentiment-score {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 64px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .sentiment-desc {
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+
+  .sentiment-track {
+    height: 8px;
+    background: linear-gradient(to right, var(--rivian-red), var(--rivian-amber), var(--rivian-green));
+    border-radius: 4px;
+    position: relative;
+  }
+
+  .sentiment-thumb {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 16px; height: 16px;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--bg);
+    transition: left 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* LOADING STATE */
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,12,15,0.85);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .loading-overlay.active { display: flex; }
+
+  .loader-ring {
+    width: 60px; height: 60px;
+    border: 2px solid var(--border);
+    border-top-color: var(--rivian-green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loader-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--rivian-green);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .loader-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: center;
+    max-width: 300px;
+    line-height: 1.6;
+  }
+
+  /* ERROR STATE */
+  .error-box {
+    background: var(--rivian-red-dim);
+    border: 1px solid var(--rivian-red);
+    color: var(--rivian-red);
+    padding: 16px 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    margin: 20px 0;
+    display: none;
+    line-height: 1.6;
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 40px;
+    text-align: center;
+    gap: 16px;
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    opacity: 0.3;
+  }
+
+  .empty-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .empty-sub {
+    font-size: 14px;
+    color: var(--text-dim);
+    max-width: 320px;
+    line-height: 1.6;
+  }
+
+  /* TIMESTAMP */
+  .timestamp {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    text-align: right;
+  }
+
+  /* TIME WINDOW SELECTOR */
+  .time-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 2px;
+  }
+
+  .time-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0 8px 0 4px;
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .time-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    padding: 5px 10px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .time-btn:hover { color: var(--text); background: var(--surface2); }
+  .time-btn.active { background: var(--rivian-green-dim); color: var(--rivian-green); }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .time-selector { flex-wrap: wrap; }
+  }
+
+  /* Fade in animation */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .issue-card { animation: fadeUp 0.3s ease both; }
+  .issue-card:nth-child(1) { animation-delay: 0.05s; }
+  .issue-card:nth-child(2) { animation-delay: 0.1s; }
+  .issue-card:nth-child(3) { animation-delay: 0.15s; }
+  .issue-card:nth-child(4) { animation-delay: 0.2s; }
+  .issue-card:nth-child(5) { animation-delay: 0.25s; }
+  .issue-card:nth-child(6) { animation-delay: 0.3s; }
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay" class="loading-overlay">
+  <div class="loader-ring"></div>
+  <div class="loader-text">Scanning r/Rivian</div>
+  <div class="loader-sub" id="loaderSub">Fetching recent posts and analyzing community issues...</div>
+</div>
+
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo-area">
+        <div class="logo-icon"></div>
+        <div>
+          <div class="logo-text">Rivian Intel</div>
+          <div class="logo-sub">Community Issue Tracker</div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="status-pill">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">READY</span>
+        </div>
+        <div class="status-pill" id="sourcePill" style="display:none">
+          <span>r/rivian</span>
+        </div>
+        <div class="time-selector">
+          <span class="time-label">RANGE</span>
+          <button class="time-btn" data-label="7 days" data-prompt="the past 7 days (very recent posts only)" onclick="setTime(this)">7D</button>
+          <button class="time-btn" data-label="30 days" data-prompt="the past 30 days" onclick="setTime(this)">1M</button>
+          <button class="time-btn active" data-label="90 days" data-prompt="the past 3 months" onclick="setTime(this)">3M</button>
+          <button class="time-btn" data-label="1 year" data-prompt="the past 12 months (2024–2025)" onclick="setTime(this)">1Y</button>
+          <button class="time-btn" data-label="2 years" data-prompt="the past 2 years (2023–2025)" onclick="setTime(this)">2Y</button>
+          <button class="time-btn" data-label="all time" data-prompt="all time since Rivian's public launch in late 2021 through today — covering the full ownership history of the R1T and R1S" onclick="setTime(this)">ALL</button>
+        </div>
+        <button class="scan-btn" id="scanBtn" onclick="runScan()">▶ SCAN SUBREDDIT</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <div id="errorBox" class="error-box"></div>
+
+    <!-- STATS ROW -->
+    <div class="stats-row" id="statsRow" style="display:none">
+      <div class="stat-card red">
+        <div class="stat-label">Critical Issues</div>
+        <div class="stat-value" id="statCritical">0</div>
+        <div class="stat-desc">Require immediate attention</div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-label">High Priority</div>
+        <div class="stat-value" id="statHigh">0</div>
+        <div class="stat-desc">Frequently reported</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-label">Total Issues</div>
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-desc">Identified this scan</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Posts Analyzed</div>
+        <div class="stat-value" id="statPosts">—</div>
+        <div class="stat-desc">Recent r/Rivian activity</div>
+      </div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="dashboard-grid">
+      <!-- ISSUES LIST -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Identified Issues</div>
+          <span class="panel-badge" id="issueCount" style="background:var(--surface3);color:var(--text-muted)">0 issues</span>
+        </div>
+        <div id="issueList" class="issue-list">
+          <div class="empty-state">
+            <div class="empty-icon">🔍</div>
+            <div class="empty-title">No Data Yet</div>
+            <div class="empty-sub">Click "Scan Subreddit" to fetch and analyze the latest posts from r/Rivian and surface the top community issues.</div>
+          </div>
+        </div>
+        <div class="timestamp" id="scanTime" style="display:none"></div>
+      </div>
+
+      <!-- SIDEBAR -->
+      <div class="sidebar">
+        <!-- SENTIMENT -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Community Sentiment</div>
+          </div>
+          <div class="sentiment-wrap">
+            <div class="sentiment-label">Overall Score</div>
+            <div class="sentiment-score" id="sentimentScore" style="color:var(--text-dim)">—</div>
+            <div class="sentiment-desc" id="sentimentDesc">Run a scan to calculate</div>
+            <div class="sentiment-track">
+              <div class="sentiment-thumb" id="sentimentThumb" style="left:50%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;font-family:'Space Mono',monospace;font-size:9px;color:var(--text-dim)">
+              <span>Negative</span><span>Positive</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CATEGORY BREAKDOWN -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Issue Categories</div>
+          </div>
+          <div id="categoryList">
+            <div style="padding:32px;text-align:center;color:var(--text-dim);font-size:13px">
+              Categories will appear after scan
+            </div>
+          </div>
+        </div>
+
+        <!-- RIVIAN RESPONSE -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Key Takeaway</div>
+          </div>
+          <div style="padding:16px 20px">
+            <div id="keyTakeaway" style="font-size:13px;color:var(--text-muted);line-height:1.6">
+              Run a scan to get an AI-generated summary of what Rivian owners are experiencing right now.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SYSTEM_PROMPT = `You are an analyst scanning r/Rivian subreddit posts to identify the major issues Rivian vehicle owners are experiencing. You will use web search to find recent posts and discussions.
+
+Your task:
+1. Search for recent r/Rivian posts about problems, issues, complaints, bugs, defects, recalls, service problems
+2. Analyze the themes and group them into distinct issues
+3. Return a JSON object with this exact structure (no markdown, no backticks, pure JSON):
+
+{
+  "postsAnalyzed": <number estimate>,
+  "sentimentScore": <number 1-100, where 1=very negative, 100=very positive>,
+  "sentimentLabel": "<one of: Very Negative | Negative | Mixed | Positive | Very Positive>",
+  "keyTakeaway": "<2-3 sentence summary of the current state of Rivian owner sentiment and top concerns>",
+  "categories": [
+    { "name": "<category>", "count": <number of posts/mentions> }
+  ],
+  "issues": [
+    {
+      "title": "<concise issue title, max 8 words>",
+      "severity": "<critical|high|medium|low>",
+      "category": "<Software/Hardware/Service/Build Quality/Other>",
+      "summary": "<2-3 sentence description of the issue based on what you found>",
+      "mentionCount": <estimated number of mentions>,
+      "recentPosts": [
+        { "title": "<post title>", "upvotes": <number or null>, "date": "<rough date>" },
+        { "title": "<post title>", "upvotes": <number or null>, "date": "<rough date>" }
+      ]
+    }
+  ]
+}
+
+Sort issues by severity (critical first) then by mentionCount descending.
+Return 6-10 issues. Be specific and accurate based on what you actually find.
+Return ONLY the JSON object, nothing else.`;
+
+let selectedTimePrompt = 'the past 3 months';
+let selectedTimeLabel = '90 days';
+
+function setTime(btn) {
+  document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedTimePrompt = btn.dataset.prompt;
+  selectedTimeLabel = btn.dataset.label;
+}
+
+async function runScan() {
+  const btn = document.getElementById('scanBtn');
+  const overlay = document.getElementById('loadingOverlay');
+  const errorBox = document.getElementById('errorBox');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  btn.disabled = true;
+  errorBox.style.display = 'none';
+  overlay.classList.add('active');
+  statusDot.className = 'status-dot';
+  statusText.textContent = 'SCANNING';
+
+  const loaderMessages = [
+    'Fetching recent r/Rivian posts...',
+    'Analyzing owner complaints and discussions...',
+    'Grouping issues by frequency and severity...',
+    'Calculating community sentiment...',
+    'Building issue report...'
+  ];
+
+  let msgIdx = 0;
+  const loaderSub = document.getElementById('loaderSub');
+  const msgInterval = setInterval(() => {
+    msgIdx = (msgIdx + 1) % loaderMessages.length;
+    loaderSub.textContent = loaderMessages[msgIdx];
+  }, 2500);
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 4000,
+        system: SYSTEM_PROMPT,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{
+          role: 'user',
+          content: `Search r/Rivian for the most commonly reported issues and problems that Rivian R1T and R1S owners have experienced during ${selectedTimePrompt}. Focus specifically on posts from that time range. Look for posts about bugs, defects, recalls, service problems, software issues, hardware failures, and anything else owners are complaining about. Analyze at least 20+ posts to get a representative sample. Make sure the issues and example posts you return are genuinely from ${selectedTimePrompt} — not older or newer.`
+        }]
+      })
+    });
+
+    clearInterval(msgInterval);
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || `API error ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    // Extract text from response (handles tool use + final text)
+    const fullText = data.content
+      .filter(b => b.type === 'text')
+      .map(b => b.text)
+      .join('');
+
+    // Parse JSON
+    let parsed;
+    try {
+      const cleaned = fullText.replace(/```json\n?|```/g, '').trim();
+      parsed = JSON.parse(cleaned);
+    } catch (e) {
+      // Try to extract JSON from text
+      const match = fullText.match(/\{[\s\S]*\}/);
+      if (match) {
+        parsed = JSON.parse(match[0]);
+      } else {
+        throw new Error('Could not parse response as JSON. Raw: ' + fullText.substring(0, 200));
+      }
+    }
+
+    renderDashboard(parsed);
+    statusDot.className = 'status-dot live';
+    statusText.textContent = 'LIVE DATA';
+    document.getElementById('sourcePill').style.display = 'flex';
+
+  } catch (err) {
+    clearInterval(msgInterval);
+    statusDot.className = 'status-dot error';
+    statusText.textContent = 'ERROR';
+    errorBox.style.display = 'block';
+    errorBox.textContent = '⚠ ERROR: ' + err.message;
+    console.error(err);
+  } finally {
+    overlay.classList.remove('active');
+    btn.disabled = false;
+    btn.textContent = '↺ RE-SCAN';
+  }
+}
+
+function renderDashboard(data) {
+  // STATS
+  const issues = data.issues || [];
+  const critical = issues.filter(i => i.severity === 'critical').length;
+  const high = issues.filter(i => i.severity === 'high').length;
+
+  document.getElementById('statCritical').textContent = critical;
+  document.getElementById('statHigh').textContent = high;
+  document.getElementById('statTotal').textContent = issues.length;
+  document.getElementById('statPosts').textContent = data.postsAnalyzed || '~50';
+  document.getElementById('statsRow').style.display = 'grid';
+  document.getElementById('issueCount').textContent = issues.length + ' issues';
+
+  // SENTIMENT
+  const score = Math.min(100, Math.max(1, data.sentimentScore || 50));
+  const scoreColor = score < 35 ? 'var(--rivian-red)' : score < 55 ? 'var(--rivian-amber)' : 'var(--rivian-green)';
+  document.getElementById('sentimentScore').textContent = score;
+  document.getElementById('sentimentScore').style.color = scoreColor;
+  document.getElementById('sentimentDesc').textContent = data.sentimentLabel || 'Mixed';
+  document.getElementById('sentimentThumb').style.left = score + '%';
+
+  // KEY TAKEAWAY
+  document.getElementById('keyTakeaway').textContent = data.keyTakeaway || 'No summary available.';
+
+  // CATEGORIES
+  const cats = data.categories || [];
+  const maxCat = Math.max(...cats.map(c => c.count), 1);
+  const catColors = ['var(--rivian-green)', 'var(--rivian-blue)', 'var(--rivian-amber)', 'var(--rivian-red)', '#a855f7', '#ec4899'];
+
+  const catHtml = cats.map((cat, i) => `
+    <div class="category-item">
+      <div class="cat-bar-wrap">
+        <div class="cat-name">${cat.name}</div>
+        <div class="cat-bar">
+          <div class="cat-bar-fill" style="width:0%;background:${catColors[i % catColors.length]}" data-width="${(cat.count / maxCat * 100).toFixed(0)}%"></div>
+        </div>
+      </div>
+      <div class="cat-count">${cat.count}</div>
+    </div>
+  `).join('');
+  document.getElementById('categoryList').innerHTML = catHtml;
+
+  // Animate bars
+  setTimeout(() => {
+    document.querySelectorAll('.cat-bar-fill').forEach(el => {
+      el.style.width = el.dataset.width;
+    });
+  }, 100);
+
+  // ISSUES
+  const issueHtml = issues.map((issue, idx) => {
+    const postsHtml = (issue.recentPosts || []).map(p => `
+      <div class="post-item">
+        <div class="post-title-text">${p.title || 'Post'}</div>
+        <div class="post-meta">${p.date || 'recent'} ${p.upvotes ? '· ↑' + p.upvotes : ''}</div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="issue-card ${issue.severity}" onclick="toggleCard(this)" style="animation-delay:${idx * 0.05}s">
+        <div class="issue-top">
+          <div class="issue-title">${issue.title}</div>
+          <span class="severity-badge">${issue.severity}</span>
+        </div>
+        <div class="issue-summary">${issue.summary}</div>
+        <div class="issue-meta">
+          <span>📁 ${issue.category}</span>
+          <span>💬 ~${issue.mentionCount} mentions</span>
+          ${issue.recentPosts?.length ? '<span style="color:var(--rivian-green);cursor:pointer">▼ examples</span>' : ''}
+        </div>
+        ${postsHtml ? `<div class="issue-posts">${postsHtml}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('issueList').innerHTML = issueHtml || '<div class="empty-state"><div class="empty-title">No Issues Found</div></div>';
+
+  // SCAN TIME
+  const now = new Date();
+  document.getElementById('scanTime').textContent = `Scanned: ${now.toLocaleDateString()} ${now.toLocaleTimeString()} · Range: ${selectedTimeLabel}`;
+  document.getElementById('scanTime').style.display = 'block';
+}
+
+function toggleCard(card) {
+  card.classList.toggle('expanded');
+}
+</script>
+</body>
+</html>
